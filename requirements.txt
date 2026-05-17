@@ -1,0 +1,26 @@
+# 基于大模型的新闻推荐系统 - 依赖清单
+
+# 深度学习框架
+torch>=2.0.0
+transformers>=4.30.0
+
+# 文本向量化（核心）
+sentence-transformers>=2.2.0
+
+# 向量检索
+faiss-cpu>=1.7.0
+
+# Web界面
+gradio>=4.0.0
+
+# 数据处理
+pandas>=2.0.0
+numpy>=1.24.0
+
+# 通义千问API（可选）
+dashscope>=1.14.0
+
+# 其他工具
+tqdm>=4.65.0
+scikit-learn>=1.2.0
+

@@ -1,0 +1,28 @@
+[project]
+name = "llm-news-recommender"
+version = "0.1.0"
+description = "Semantic news recommendation demo with embedding models, vector retrieval, and Gradio UI."
+requires-python = ">=3.11"
+dependencies = [
+  "numpy>=1.24.0",
+  "tqdm>=4.65.0",
+]
+
+[project.optional-dependencies]
+full = [
+  "torch>=2.0.0",
+  "transformers>=4.30.0",
+  "sentence-transformers>=2.2.0",
+  "faiss-cpu>=1.7.0",
+  "gradio>=4.0.0",
+  "pandas>=2.0.0",
+  "dashscope>=1.14.0",
+  "scikit-learn>=1.2.0",
+]
+dev = [
+  "pytest>=8.0,<9",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
