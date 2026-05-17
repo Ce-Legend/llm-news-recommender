@@ -1,51 +1,34 @@
 # LLM News Recommender
 
-一个语义新闻推荐 demo：把新闻标题和正文变成向量，用用户输入的一句话去检索最接近的内容，再通过 Gradio 做成可交互页面。
+一个可以替换模型和数据的语义新闻推荐骨架：先把新闻内容变成向量，再用用户的一句话去找语义上最接近的内容。
 
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![Embedding](https://img.shields.io/badge/embeddings-Sentence--BERT%20%2F%20DashScope-blue)
 ![Vector Search](https://img.shields.io/badge/vector%20search-FAISS%20or%20NumPy-0F766E)
+![UI](https://img.shields.io/badge/demo-Gradio-F97316)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-关键词：大模型新闻推荐、语义检索、向量推荐、Sentence-BERT、FAISS、Gradio、LLM recommendation。
+我做这个项目时想验证一个很具体的判断：新闻推荐不一定要把排序决策全交给聊天模型。更稳的做法是把内容库提前编码成 embedding，用户查询进来时只做一次向量化和一次检索。
 
-## 为什么这个项目值得留下
+这份 repo 留下的是一条可以跑通、可以拆开看、也方便替换模型和数据的推荐流程。它适合用来参考语义检索、内容推荐、知识库召回、课程/文章匹配这类场景。
 
-新闻推荐很容易被写成两个极端。
-
-一种是只做关键词匹配，结果很机械：用户说“新能源车产业链”，系统只会找字面上重复的标题。另一种是把所有东西都丢给大模型，效果看起来聪明，但成本、延迟、可解释性都不太好。
-
-这个项目选的是中间路线：让 embedding 模型负责理解语义，让向量检索负责稳定、快速、可复查地排序。
-
-我觉得这条路线对很多内容型产品都有参考价值：新闻、知识库、课程、商品、论文、客服问答都可以先按这个结构跑起来。
-
-## 这个系统实际做了什么
-
-```text
-新闻标题 + 正文
-  -> 文本清洗
-  -> embedding 模型生成语义向量
-  -> 保存向量缓存
-  -> 用户输入兴趣描述
-  -> 同样生成查询向量
-  -> FAISS / NumPy 相似度检索
-  -> 类别过滤和 Top-K 排序
-  -> Gradio 页面展示结果
+```mermaid
+flowchart LR
+    A[新闻标题和正文] --> B[文本清洗]
+    B --> C[Embedding 模型]
+    C --> D[向量缓存]
+    E[用户兴趣描述] --> F[查询向量]
+    D --> G[FAISS / NumPy 检索]
+    F --> G
+    G --> H[类别过滤和 Top-K 排序]
+    H --> I[Gradio 推荐结果]
 ```
 
-它不是一个“让大模型替我决定一切”的推荐系统。更像是一个可以拆开检查的推荐骨架：
+关键词：新闻推荐、语义检索、向量召回、Sentence-BERT、FAISS、Gradio、embedding recommender、semantic search。
 
-- 数据从哪里来。
-- 文本怎么清洗。
-- 向量怎么生成。
-- 缓存什么时候复用。
-- 相似度如何计算。
-- 分数为什么要做展示层映射。
-- 用户怎么通过类别过滤缩小结果。
+## 🚀 先跑一个最小版本
 
-## 快速运行
-
-最小安装可以先跑测试：
+先装开发依赖并跑测试：
 
 ```bash
 git clone https://github.com/Ce-Legend/llm-news-recommender.git
@@ -54,101 +37,126 @@ python -m pip install -e .[dev]
 python -m pytest -q
 ```
 
-完整演示安装：
+要打开 Gradio 页面，再安装完整依赖：
 
 ```bash
 python -m pip install -e .[full]
-```
-
-生成一份示例新闻数据：
-
-```bash
 python scripts/download_data.py --samples 20
-```
-
-启动 Gradio：
-
-```bash
 python app.py
 ```
 
-打开：
+浏览器打开：
 
 ```text
 http://localhost:7860
 ```
 
-没有本地 Sentence-BERT 模型时，项目会用轻量哈希向量先跑通 demo。这个 fallback 只是为了看流程，不代表最终推荐效果。要认真评估推荐质量，建议安装并缓存中文 embedding 模型，或者配置 DashScope embedding API。
+如果本地没有 Sentence-BERT 缓存，项目会先用哈希向量跑通 demo 流程。这个 fallback 只用于检查数据流，不代表最终推荐效果。认真评估推荐质量时，建议缓存中文 embedding 模型，或者配置 DashScope embedding API。
 
-## 代码里比较有复用价值的地方
+## 🧪 一次推荐长什么样
 
-### 1. 推荐不是直接问 LLM
+输入：
 
-这个项目没有把用户输入直接发给一个聊天模型，让它凭感觉返回新闻。
+```text
+人工智能技术发展
+```
 
-它先把新闻语料统一编码成向量，再把查询也编码成同一空间里的向量。这样每个推荐结果都有相似度来源，也能复现和调试。
+输出会是类似这样的 Top-K 列表：
 
-### 2. 缓存向量比每次重算重要
+```text
+1. [科技] ChatGPT引爆人工智能新浪潮，全球科技巨头竞相布局
+   similarity: 92.3%
 
-新闻数据可以变，用户查询会不断变化。
+2. [科技] 国产大模型百花齐放，通义千问、文心一言表现亮眼
+   similarity: 89.7%
 
-更合理的做法是：新闻向量提前生成并缓存，查询向量实时生成。这样推荐请求只需要一次 embedding 和一次向量检索，页面响应会轻很多。
+3. [股票] 人工智能概念股持续活跃
+   similarity: 84.1%
+```
 
-### 3. 展示分数不等于原始相似度
+更完整的样例见 [examples/sample-recommendation.md](examples/sample-recommendation.md)。
 
-原始余弦相似度通常不适合直接给用户看。
+## 🧭 我想留下来的设计判断
 
-代码里保留了原始分数，同时把展示分数映射到更符合直觉的百分比。这个细节很小，但产品里很常见：模型分数用于排序，展示分数用于沟通，两者不一定是同一个东西。
+### 推荐结果要能追溯
 
-### 4. 类别过滤是一个简单但有效的控制杆
+直接让 LLM 给一组新闻标题，看起来很聪明，但很难解释为什么这几条排在前面。这里先把新闻和查询放到同一个向量空间里，再按相似度取 Top-K。每条结果都有原始分数，调试时能回到向量检索这一层。
 
-用户输入“苹果”时，可能想看科技新闻，也可能想看财经股票。
+### 内容向量应该提前缓存
 
-类别过滤让用户能把语义检索限制在一个领域里。它不复杂，但能明显减少歧义。
+新闻库相对稳定，用户查询一直变化。把所有新闻向量每次重新算一遍没有必要。这个项目会把新闻 embedding 保存成 `.npy`，下次启动直接加载。查询进来时，只生成查询向量。
 
-### 5. fallback 让项目更容易被别人跑起来
+### 展示分数和模型分数不是一回事
 
-很多 AI demo 最大的问题是第一步就跑不起来：模型没下载、FAISS 装不上、API key 没配好。
+余弦相似度适合排序，但不一定适合给用户看。代码里保留了原始相似度，同时把展示分数映射成更直观的百分比。产品里经常会遇到这种情况：模型分数用于计算，展示分数用于沟通。
 
-所以这里保留了两层降级：没有 FAISS 就用 NumPy 检索，没有 embedding 模型就用哈希向量演示数据流。真正做效果时当然要换回语义模型，但学习和复用时不该被环境挡在门外。
+### 降级路径让 demo 更容易被跑起来
 
-## 项目结构
+很多 AI demo 第一步就卡住：FAISS 装不上，模型没下载，API key 没配。这里保留两层降级：
+
+- 没有 FAISS 时，用 NumPy 做相似度检索。
+- 没有 embedding 模型时，用哈希向量先跑通数据流。
+
+这不是为了假装效果很好，而是为了让别人先看懂流程，再决定要不要替换成更好的模型和索引。
+
+## 📦 代码怎么分层
 
 ```text
 .
-├── app.py                         # Gradio 演示界面
+├── app.py                         # Gradio demo
 ├── scripts/
 │   └── download_data.py           # 生成示例数据 / 处理 THUCNews
 ├── src/
 │   ├── config.py                  # 路径、模型和 Web 配置
 │   ├── data_processor.py          # 数据读取、清洗、样例生成
-│   ├── embedding_generator.py     # Sentence-BERT / DashScope / fallback 向量
+│   ├── embedding_generator.py     # Sentence-BERT / DashScope / hash fallback
 │   └── recommender.py             # 向量索引、检索、类别过滤
-└── tests/                         # 轻量单元测试
+├── examples/
+│   └── sample-recommendation.md   # 一次推荐输出样例
+└── tests/                         # 不依赖大模型下载的单元测试
 ```
 
-## 可替换的部分
+## 🔧 可以替换什么
 
-这个项目最适合作为骨架，而不是最终答案。
+这不是一个最终形态的新闻产品，更像一个推荐系统骨架。
 
-- 想提升效果：换更好的中文 embedding 模型。
-- 想提升速度：使用 FAISS、持久化索引，或把服务拆成 API。
-- 想做产品：加入用户画像、点击反馈、冷启动策略和多样性重排。
-- 想做研究：对比 BM25、TF-IDF、embedding、混合召回和 rerank。
+- 想提升语义效果：替换 `EMBEDDING_MODEL`，使用更适合中文新闻的 embedding 模型。
+- 想提升检索速度：安装 FAISS，或者把索引持久化成独立服务。
+- 想接真实数据：把新闻整理成 `title`、`content`、`category`、`full_text` 结构。
+- 想做产品化推荐：加入用户画像、点击反馈、时间衰减、去重和 rerank。
+- 想做实验对比：加入 BM25、TF-IDF、hybrid retrieval、cross-encoder rerank。
 
-## 测试
+## ⚙️ 配置入口
+
+常用环境变量：
+
+```bash
+EMBEDDING_MODEL=shibing624/text2vec-base-chinese
+ALLOW_HASH_EMBEDDING_FALLBACK=1
+USE_DASHSCOPE_API=0
+DASHSCOPE_API_KEY=
+WEB_HOST=0.0.0.0
+WEB_PORT=7860
+SHARE_LINK=0
+```
+
+默认使用本地 Sentence-BERT。需要 API embedding 时，把 `USE_DASHSCOPE_API` 设为 `1`，并配置 `DASHSCOPE_API_KEY`。
+
+## ✅ 测试覆盖什么
 
 ```bash
 python -m pytest -q
 ```
 
-测试重点放在不依赖大模型下载的部分：
+当前测试刻意避开大模型下载，重点覆盖这些基础行为：
 
-- 文本清洗。
+- 新闻文本清洗。
 - 示例数据结构。
 - 哈希向量 fallback。
 - NumPy 检索 fallback。
-- 类别过滤和排序。
+- 类别过滤和 Top-K 排序。
+
+这样在没有 GPU、没有模型缓存、没有 API key 的环境里，也能先判断项目骨架是不是稳的。
 
 ## License
 
